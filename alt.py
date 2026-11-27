@@ -1,10 +1,13 @@
+from abc import ABC, abstractmethod
 from datetime import date
 import math
 
 SALARIO_MINIMO = 1412.00
 
 
-class Pessoa:
+class Pessoa(ABC):
+    """Classe abstrata: define o contrato comum de todas as pessoas."""
+
     def __init__(self, nome):
         self.__nome = ""
         self.set_nome(nome)
@@ -17,39 +20,67 @@ class Pessoa:
             raise ValueError("O nome deve ter pelo menos 3 caracteres.")
         self.__nome = nome.strip()
 
+    @abstractmethod
     def apresentar(self):
-        return f"Olá, meu nome é {self.__nome}."
+        """Cada tipo concreto precisa implementar sua própria apresentação."""
+        raise NotImplementedError
 
 
 class Membro(Pessoa):
     def __init__(self, id, nome, email):
         super().__init__(nome)
-        self.__id, self.__email, self.__emprestimos = id, email, []
+        self.__id = 0
+        self.__email = ""
+        self.__emprestimos = []
+        self.set_id(id)
+        self.set_email(email)
 
     def get_id(self):
         return self.__id
 
+    def set_id(self, id):
+        if type(id) is not int or id < 1:
+            raise ValueError("O ID do membro deve ser um número inteiro positivo.")
+        self.__id = id
+
     def get_email(self):
         return self.__email
+
+    def set_email(self, email):
+        if not isinstance(email, str) or "@" not in email or "." not in email:
+            raise ValueError("O e-mail informado é inválido.")
+        self.__email = email.strip()
 
     def listar_emprestimos(self):
         return list(self.__emprestimos)
 
     def pegar_emprestado(self, livro, data):
-        emprestimo = Emprestimo(livro, data)  # já valida livro e data
-        if livro.emprestar():
-            self.__emprestimos.append(emprestimo)
-            return emprestimo
-        return None
+        if not isinstance(livro, Livro) or type(data) is not date:
+            raise ValueError("Os dados do empréstimo são inválidos.")
+        if not livro.emprestar():
+            return None
+        emprestimo = Emprestimo(livro, data)
+        self.__emprestimos.append(emprestimo)
+        return emprestimo
+
+    def apresentar(self):
+        return f"Olá, meu nome é {self.get_nome()} e sou membro da biblioteca."
 
 
 class Autor(Pessoa):
     def __init__(self, nome, nacionalidade):
         super().__init__(nome)
-        self.__nacionalidade, self.__obras = nacionalidade, []
+        self.__nacionalidade = ""
+        self.__obras = []
+        self.set_nacionalidade(nacionalidade)
 
     def get_nacionalidade(self):
         return self.__nacionalidade
+
+    def set_nacionalidade(self, nacionalidade):
+        if not isinstance(nacionalidade, str) or len(nacionalidade.strip()) < 2:
+            raise ValueError("A nacionalidade deve ser válida.")
+        self.__nacionalidade = nacionalidade.strip()
 
     def adicionar_obra(self, livro):
         if livro not in self.__obras:
@@ -58,20 +89,27 @@ class Autor(Pessoa):
     def listar_obras(self):
         return list(self.__obras)
 
+    def apresentar(self):
+        return f"Olá, meu nome é {self.get_nome()} e sou autor de nacionalidade {self.__nacionalidade}."
+
 
 class Livro:
     def __init__(self, isbn, titulo, ano_publicacao=None):
-        if not isinstance(isbn, str) or not isbn.strip():
-            raise ValueError("O ISBN não pode ficar vazio.")
-        self.__isbn = isbn.strip()
+        self.__isbn = ""
         self.__titulo, self.__ano_publicacao = "", None
         self.__disponivel, self.__autores = True, []
+        self.set_isbn(isbn)
         self.set_titulo(titulo)
         if ano_publicacao is not None:
             self.set_ano_publicacao(ano_publicacao)
 
     def get_isbn(self):
         return self.__isbn
+
+    def set_isbn(self, isbn):
+        if not isinstance(isbn, str) or not isbn.strip():
+            raise ValueError("O ISBN não pode ficar vazio.")
+        self.__isbn = isbn.strip()
 
     def get_titulo(self):
         return self.__titulo
@@ -96,6 +134,8 @@ class Livro:
         self.__ano_publicacao = ano
 
     def adicionar_autor(self, autor):
+        if not isinstance(autor, Autor):
+            raise ValueError("Somente objetos da classe Autor podem ser associados.")
         if autor not in self.__autores:
             self.__autores.append(autor)
             autor.adicionar_obra(self)
@@ -149,8 +189,27 @@ class Emprestimo:
 
 class Biblioteca:
     def __init__(self, nome, endereco):
-        self.nome, self.__endereco = nome, endereco
-        self.__livros, self.__membros = [], []
+        self.__nome = ""
+        self.__endereco = ""
+        self.__livros, self.__membros, self.__autores = [], [], []
+        self.set_nome(nome)
+        self.set_endereco(endereco)
+
+    def get_nome(self):
+        return self.__nome
+
+    def set_nome(self, nome):
+        if not isinstance(nome, str) or len(nome.strip()) < 3:
+            raise ValueError("O nome da biblioteca deve ter pelo menos 3 caracteres.")
+        self.__nome = nome.strip()
+
+    def get_endereco(self):
+        return self.__endereco
+
+    def set_endereco(self, endereco):
+        if not isinstance(endereco, str) or not endereco.strip():
+            raise ValueError("O endereço da biblioteca não pode ficar vazio.")
+        self.__endereco = endereco.strip()
 
     def cadastrar_livro(self, isbn, titulo, ano_publicacao=None):
         livro = Livro(isbn, titulo, ano_publicacao)
@@ -158,13 +217,25 @@ class Biblioteca:
         return livro
 
     def cadastrar_membro(self, membro):
-        self.__membros.append(membro)
+        if not isinstance(membro, Membro):
+            raise ValueError("Somente objetos da classe Membro podem ser cadastrados.")
+        if membro not in self.__membros:
+            self.__membros.append(membro)
+
+    def cadastrar_autor(self, autor):
+        if not isinstance(autor, Autor):
+            raise ValueError("Somente objetos da classe Autor podem ser cadastrados.")
+        if autor not in self.__autores:
+            self.__autores.append(autor)
 
     def get_livros(self):
         return list(self.__livros)
 
     def get_membros(self):
         return list(self.__membros)
+
+    def get_autores(self):
+        return list(self.__autores)
 
 
 class Funcionario:
@@ -180,15 +251,15 @@ class Funcionario:
         return self.__salario
 
     def set_cargo(self, cargo):
-        if cargo not in ["Bibliotecario", "Atendente", "Gerente"]:
+        if not isinstance(cargo, str) or cargo not in ["Bibliotecario", "Atendente", "Gerente"]:
             raise ValueError("Cargo inválido. Use Bibliotecario, Atendente ou Gerente.")
         self.__cargo = cargo
 
     def set_salario(self, salario):
-        if (not isinstance(salario, (int, float)) or not math.isfinite(salario)
+        if (type(salario) not in (int, float) or not math.isfinite(salario)
                 or salario < SALARIO_MINIMO):
             raise ValueError("O salário mínimo permitido é R$ 1.412,00.")
-        self.__salario = salario
+        self.__salario = float(salario)
 
 
 def ler_inteiro(prompt, minimo, maximo=None):
@@ -243,6 +314,7 @@ def executar_menu():
         print("\n=== SISTEMA DE BIBLIOTECA ===")
         print("1 - Cadastrar livro\n2 - Cadastrar membro\n3 - Registrar empréstimo")
         print("4 - Finalizar empréstimo\n5 - Cadastrar funcionário\n6 - Listar livros")
+        print("7 - Cadastrar autor\n8 - Demonstrar polimorfismo")
         print("0 - Sair")
 
         try:
@@ -298,8 +370,22 @@ def executar_menu():
                     print("Ainda não há livros cadastrados.")
                 for livro in livros:
                     print(f"{livro.get_titulo()} - {livro.get_ano_publicacao()}")
+            elif opcao == 7:
+                nome = ler_texto("Nome do autor: ", "O nome", 3)
+                nacionalidade = ler_texto("Nacionalidade do autor: ", "A nacionalidade", 2)
+                autor = Autor(nome, nacionalidade)
+                biblioteca.cadastrar_autor(autor)
+                print(f"Autor cadastrado: {autor.get_nome()}")
+            elif opcao == 8:
+                pessoas = biblioteca.get_membros() + biblioteca.get_autores()
+                if not pessoas:
+                    print("Cadastre pelo menos um membro ou autor primeiro.")
+                else:
+                    for pessoa in pessoas:
+                        # Mesma chamada; cada classe executa sua própria versão.
+                        print(pessoa.apresentar())
             else:
-                print("Opção inexistente. Escolha uma opção de 0 a 6.")
+                print("Opção inexistente. Escolha uma opção de 0 a 8.")
         except (IndexError, ValueError) as erro:
             print(f"Não foi possível concluir a operação: {erro}")
 
